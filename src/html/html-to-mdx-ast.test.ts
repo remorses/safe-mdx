@@ -7,7 +7,7 @@ import {
 } from './html-to-mdx-ast.ts'
 import { parse, stringify } from 'mdastic'
 import { mdx as mdxSyntax } from 'mdastic/mdx'
-import type { RootContent } from 'mdast'
+import type { Root, RootContent } from 'mdastic'
 import { mdxParse } from '../parse.ts'
 import { MdastToJsx } from '../safe-mdx.tsx'
 
@@ -45,8 +45,7 @@ async function htmlToMdxString({
               const mdast = parse(text, { syntax: [mdxSyntax()] })
               if (mdast instanceof Error) throw mdast
               // Return the children of the root node
-              const children: RootContent[] = (mdast.children || []) as any
-              return children
+              return mdast.children
           }
         : undefined
 
@@ -58,15 +57,9 @@ async function htmlToMdxString({
         convertAttributeValue,
     })
 
-    // Generate MDX string
+    const root: Root = { type: 'root', children: mdxAst }
 
-    // Create a root node with the content
-    const root = {
-        type: 'root',
-        children: mdxAst,
-    }
-
-    const mdx = stringify(root as any, { syntax: [mdxSyntax()] })
+    const mdx = stringify(root, { syntax: [mdxSyntax()] })
 
     // Generate HTML using MdastToJsx like in safe-mdx.test.tsx
     // First parse the MDX to get the full AST

@@ -1,11 +1,9 @@
 // Tests for rendering markdown (not MDX) that contains raw HTML blocks.
-// The remarkHtmlToMdx plugin is used as a pre-processing step to convert
-// `html` AST nodes (produced by plain remark) into mdxJsx nodes before
-// MdastToJsx ever sees them. This way linkedom stays out of the main bundle.
+// htmlToMdx is a pre-processing step that converts `html` nodes (from plain
+// markdown parsing) into mdxJsx nodes before MdastToJsx ever sees them. This way linkedom stays out of the main bundle.
 import dedent from 'dedent'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { Root } from 'mdast'
 import { parse } from 'mdastic'
 import { gfm } from 'mdastic/gfm'
 import { expect, test, describe } from 'vitest'
@@ -24,12 +22,12 @@ const components = {
 const onlyValidHtml = ({ tagName }: { tagName: string }) =>
     validHtmlElements.has(tagName.toLowerCase()) ? tagName.toLowerCase() : ''
 
-// Parse with plain remark + remarkHtmlToMdx pre-processor, then render via MdastToJsx.
+// Parse plain markdown, run htmlToMdx, then render via MdastToJsx.
 // No html nodes remain by the time MdastToJsx sees the AST.
 function render(markdown: string) {
     const parsed = parse(markdown, { syntax: [gfm()] })
     if (parsed instanceof Error) throw parsed
-    const mdast: Root = parsed as any
+    const mdast = parsed
     htmlToMdx(mdast, { convertTagName: onlyValidHtml })
     const visitor = new MdastToJsx({ markdown, mdast, components })
     const result = visitor.run()
@@ -37,7 +35,7 @@ function render(markdown: string) {
     return { errors: visitor.errors || [], html }
 }
 
-describe('remarkHtmlToMdx pre-processor with plain remark', () => {
+describe('htmlToMdx pre-processor with plain markdown', () => {
     test('renders a block-level HTML div', () => {
         const { html, errors } = render(dedent`
             # Title
@@ -129,13 +127,12 @@ describe('remarkHtmlToMdx pre-processor with plain remark', () => {
         expect(html).toMatchInlineSnapshot(`"<h2>My Section</h2><div class="card">Card content here</div><p>Back to <strong>markdown</strong>.</p>"`)
     })
 
-    test('without the plugin, html nodes are silently skipped by MdastToJsx', () => {
-        // Verify the old case 'html' path is gone — without the plugin, html nodes are dropped
+    test('without htmlToMdx, html nodes are silently skipped by MdastToJsx', () => {
         const parsed = parse(dedent`
             <div class="box">hello world</div>
         `, { syntax: [gfm()] })
         if (parsed instanceof Error) throw parsed
-        const mdast: Root = parsed as any
+        const mdast = parsed
         const visitor = new MdastToJsx({ markdown: '', mdast, components })
         const result = visitor.run()
         const html = renderToStaticMarkup(result)

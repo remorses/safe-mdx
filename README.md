@@ -135,7 +135,7 @@ export function StreamingMdx({ markdown }: { markdown: string }) {
 }
 ```
 
-Customize the tree with plain transforms. Create the parser once and pass it to the incremental parser. Transforms run before standalone JSX is unwrapped from paragraphs. To keep using remark plugins, pass `createMdxProcessor({ remarkPlugins })` instead; it is slower.
+Customize the tree with plain transforms. Create the parser once and pass it to the incremental parser. Transforms run before standalone JSX is unwrapped from paragraphs.
 
 ```ts
 import { visit } from 'mdastic'
@@ -337,7 +337,7 @@ export async function Page() {
 
 ## Change default MDX parser
 
-Pass a parsed tree to the renderer, or use `createMdxParser({ syntax, transforms })`. `syntax` replaces the default MDX, GFM, and YAML/TOML frontmatter syntax list. mdastic does not run remark syntax plugins; for those use `createMdxProcessor({ remarkPlugins })`, which still returns a unified processor.
+Pass a parsed tree to the renderer, or use `createMdxParser({ syntax, transforms })`. `syntax` replaces the default MDX, GFM, and YAML/TOML frontmatter syntax list. Trees use [mdastic](https://github.com/remorses/mdastic) types, the same mdast that remark produces. Sync, tree-only remark plugins can run as transforms with `remarkTransform(plugin)` from `mdastic/remark`.
 
 By default `safe-mdx` already has support for
 

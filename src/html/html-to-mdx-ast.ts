@@ -1,17 +1,17 @@
-import type { Root, RootContent, Text as MdastText } from 'mdast'
-import type {
-    MdxJsxAttribute,
-    MdxJsxAttributeValueExpression,
-    MdxJsxTextElement,
-} from 'mdast-util-mdx-jsx'
-import type { Plugin } from 'unified'
-import { visit, type Root as MdasticRoot } from 'mdastic'
+import {
+    visit,
+    type MdxJsxAttribute,
+    type MdxJsxAttributeValueExpression,
+    type MdxJsxTextElement,
+    type Root,
+    type RootContent,
+    type Text as MdastText,
+} from 'mdastic'
 import { convertAttributeNameToJSX } from './convert-attributes.ts'
 import { parseHTML } from './domparser.ts'
-import { normalizeMdxJsx, remarkMdxJsxNormalize } from './remark-mdx-jsx-normalize.ts'
+import { normalizeMdxJsx } from './normalize-mdx-jsx.ts'
 
-// Re-export the normalize plugin
-export { normalizeMdxJsx, remarkMdxJsxNormalize }
+export { normalizeMdxJsx }
 
 // Type for converting tag names
 export type ConvertTagName = (args: { tagName: string }) => string
@@ -374,8 +374,7 @@ export function parseHtmlToMdxAst(
     return htmlToMdxAst(options)
 }
 
-// Options for the remarkHtmlToMdx plugin
-export interface RemarkHtmlToMdxOptions {
+export interface HtmlToMdxOptions {
     convertTagName?: ConvertTagName
     textToMdast?: TextToMdast
     convertAttributeValue?: ConvertAttributeValue
@@ -395,32 +394,25 @@ export interface RemarkHtmlToMdxOptions {
  * htmlToMdx(mdast)
  * ```
  */
-export function htmlToMdx(root: Root, options: RemarkHtmlToMdxOptions = {}): void {
-            const tree: MdasticRoot = root as any
-            visit(tree, 'html', (node, index, parent) => {
-                if (!parent || typeof index !== 'number') return
+export function htmlToMdx(tree: Root, options: HtmlToMdxOptions = {}): void {
+    visit(tree, 'html', (node, index, parent) => {
+        if (!parent || typeof index !== 'number') return
 
-                const mdxNodes = htmlToMdxAst({
-                    html: node.value,
-                    parentType: parent.type,
-                    onError: options.onError,
-                    convertTagName: options.convertTagName,
-                    textToMdast: options.textToMdast,
-                    convertAttributeValue: options.convertAttributeValue,
-                })
+        const mdxNodes = htmlToMdxAst({
+            html: node.value,
+            parentType: parent.type,
+            onError: options.onError,
+            convertTagName: options.convertTagName,
+            textToMdast: options.textToMdast,
+            convertAttributeValue: options.convertAttributeValue,
+        })
 
-                if (mdxNodes.length === 0) {
-                    parent.children.splice(index, 1)
-                    return index // re-visit from same position
-                }
+        if (mdxNodes.length === 0) {
+            parent.children.splice(index, 1)
+            return index // re-visit from same position
+        }
 
-                parent.children.splice(index, 1, ...(mdxNodes as any))
-                return index + mdxNodes.length // skip past inserted nodes
-            })
+        parent.children.splice(index, 1, ...(mdxNodes as any))
+        return index + mdxNodes.length // skip past inserted nodes
+    })
 }
-
-/** Remark plugin form of `htmlToMdx`. */
-export const remarkHtmlToMdx: Plugin<[RemarkHtmlToMdxOptions?], Root> =
-    function (options = {}) {
-        return (tree: Root) => htmlToMdx(tree, options)
-    }

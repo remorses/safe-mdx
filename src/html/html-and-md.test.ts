@@ -34,7 +34,7 @@ function html(
     return dedented.trim()
 }
 
-// Helper to convert HTML to MDX string using the exported remarkHtmlToMdx plugin
+// Helper to convert HTML to MDX string using the exported htmlToMdx
 async function htmlToMdxString({
     markdown,
     onError,
@@ -45,12 +45,12 @@ async function htmlToMdxString({
     const textToMdast = ({ text: x }: { text: string }) => {
         const tree = parse(x)
         if (tree instanceof Error) throw tree
-        return tree.children as any
+        return tree.children
     }
 
     const tree = parse(markdown)
     if (tree instanceof Error) throw tree
-    htmlToMdx(tree as any, { onError, textToMdast })
+    htmlToMdx(tree, { onError, textToMdast })
     return stringify(tree, { syntax: [mdx()] })
 }
 

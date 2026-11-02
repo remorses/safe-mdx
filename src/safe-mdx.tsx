@@ -3,8 +3,14 @@ import React, { cloneElement } from 'react'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { JSXElement, JSXFragment } from 'estree-jsx'
 import Evaluate from 'eval-estree-expression'
-import type { Node, Parent, Root, RootContent } from 'mdast'
-import type { MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx-jsx'
+import type {
+    MdxJsxFlowElement,
+    MdxJsxTextElement,
+    Nodes as Node,
+    Parents as Parent,
+    Root,
+    RootContent,
+} from 'mdastic'
 
 import { Fragment, ReactNode } from 'react'
 import { DynamicEsmComponent } from 'safe-mdx/client'
@@ -15,11 +21,12 @@ import { isDeniedTag, wrapCreateElement } from './sanitize-jsx.ts'
 
 export type MyRootContent = RootContent | Root
 
-declare module 'mdast' {
-    export interface HProperties {
-        id?: string
-    }
-    export interface Data {
+export interface HProperties {
+    id?: string
+}
+
+declare module 'mdastic' {
+    interface Data {
         hProperties?: HProperties
     }
 }
@@ -1519,10 +1526,8 @@ export class MdastToJsx {
                 return []
             }
             case 'html': {
-                // html nodes appear when rendering plain markdown (not MDX) without
-                // the remarkHtmlToMdx pre-processing plugin. They are intentionally
-                // ignored here — use remarkHtmlToMdx from 'safe-mdx/markdown' to convert
-                // them to mdxJsx nodes before passing the AST to MdastToJsx.
+                // html nodes come from plain markdown (not MDX). They are ignored here;
+                // run htmlToMdx from 'safe-mdx/markdown' first to convert them to mdxJsx nodes.
                 return []
             }
             case 'imageReference': {

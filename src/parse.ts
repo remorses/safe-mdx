@@ -1,17 +1,11 @@
 import { collapseWhiteSpace } from 'collapse-white-space'
-import { parse, visit, MdxParseError, type Syntax } from 'mdastic'
-import type { Root as MdasticRoot, RootContent as MdasticRootContent } from 'mdastic'
+import { parse, visit, MdxParseError, type Root, type RootContent, type Syntax } from 'mdastic'
 import { mdx } from 'mdastic/mdx'
 import { gfm } from 'mdastic/gfm'
 import { frontmatter } from 'mdastic/frontmatter'
-import type { Root, RootContent } from 'mdast'
-import { remark } from 'remark'
-import remarkFrontmatter from 'remark-frontmatter'
-import remarkGfm from 'remark-gfm'
-import remarkMdx from 'remark-mdx'
-import { normalizeMdxJsx, remarkMdxJsxNormalize } from './html/remark-mdx-jsx-normalize.ts'
+import { normalizeMdxJsx } from './html/normalize-mdx-jsx.ts'
 
-export { normalizeMdxJsx, remarkMdxJsxNormalize }
+export { normalizeMdxJsx, MdxParseError }
 
 /* ── Import extraction ──────────────────────────────────────────────── */
 
@@ -80,7 +74,7 @@ export type MdxParserOptions = {
     transforms?: ((tree: Root) => void)[]
 }
 
-/** mdastic based parser. Throws on MDX syntax errors. */
+/** mdastic based parser. Throws `MdxParseError` on MDX syntax errors. */
 export function createMdxParser({
     syntax = [mdx(), frontmatter(['yaml', 'toml']), gfm()],
     transforms = [],
@@ -89,50 +83,14 @@ export function createMdxParser({
         parse(code: string): Root {
             const parsed = parse(code, { syntax })
             if (parsed instanceof MdxParseError) throw parsed
-            // mdastic nodes are structurally the same tree as mdast, only the TS types differ
-            const tree: Root = parsed as any
-            for (const transform of transforms) transform(tree)
-            markAndUnravel(tree)
-            return tree
+            for (const transform of transforms) transform(parsed)
+            markAndUnravel(parsed)
+            return parsed
         },
     }
 }
 
-export type MdxProcessorOptions = {
-    /** Extra remark plugins appended after safe-mdx's default MDX, frontmatter, and GFM parsers. */
-    remarkPlugins?: any[]
-}
-
-/**
- * Unified processor that exposes the tree at `file.data.ast`.
- * Needed only for remark plugins. Prefer `createMdxParser`, it is much faster.
- */
-export function createMdxProcessor({
-    remarkPlugins = [],
-}: MdxProcessorOptions = {}) {
-    const processor = remark()
-        .use(remarkMdx)
-        .use(remarkFrontmatter, ['yaml', 'toml'])
-        .use(remarkGfm)
-
-    for (const plugin of remarkPlugins) {
-        if (Array.isArray(plugin)) {
-            processor.use(plugin[0], ...plugin.slice(1))
-        } else {
-            processor.use(plugin)
-        }
-    }
-
-    return processor
-        .use(remarkMarkAndUnravel)
-        .use(() => {
-            return (tree, file) => {
-                file.data.ast = tree
-            }
-        })
-}
-
-export type MdxProcessor = ReturnType<typeof createMdxProcessor>
+export type MdxParser = ReturnType<typeof createMdxParser>
 
 /**
  * https://github.com/mdx-js/mdx/blob/b3351fadcb6f78833a72757b7135dcfb8ab646fe/packages/mdx/lib/plugin/remark-mark-and-unravel.js
@@ -143,82 +101,76 @@ export type MdxProcessor = ReturnType<typeof createMdxProcessor>
  * component, it is used for `# heading` but not for `<h1>heading</h1>`.
  *
  */
-export function markAndUnravel(root: Root): void {
-        const tree: MdasticRoot = root as any
-        visit(tree, function (node, index, parent) {
-            let offset = -1
-            let all = true
-            let oneOrMore = false
+export function markAndUnravel(tree: Root): void {
+    visit(tree, function (node, index, parent) {
+        let offset = -1
+        let all = true
+        let oneOrMore = false
 
-            if (
-                parent &&
-                typeof index === 'number' &&
-                node.type === 'paragraph'
-            ) {
-                const children = node.children
+        if (
+            parent &&
+            typeof index === 'number' &&
+            node.type === 'paragraph'
+        ) {
+            const children = node.children
+
+            while (++offset < children.length) {
+                const child = children[offset]
+                if (!child) continue
+
+                if (
+                    child.type === 'mdxJsxTextElement' ||
+                    child.type === 'mdxTextExpression'
+                ) {
+                    oneOrMore = true
+                } else if (
+                    child.type === 'text' &&
+                    collapseWhiteSpace(child.value, {
+                        style: 'html',
+                        trim: true,
+                    }) === ''
+                ) {
+                    // Empty.
+                } else {
+                    all = false
+                    break
+                }
+            }
+
+            if (all && oneOrMore) {
+                offset = -1
+
+                const newChildren: RootContent[] = []
 
                 while (++offset < children.length) {
                     const child = children[offset]
                     if (!child) continue
 
+                    if (child.type === 'mdxJsxTextElement') {
+                        // @ts-expect-error: mutate because it is faster; content model is fine.
+                        child.type = 'mdxJsxFlowElement'
+                    }
+
+                    if (child.type === 'mdxTextExpression') {
+                        // @ts-expect-error: mutate because it is faster; content model is fine.
+                        child.type = 'mdxFlowExpression'
+                    }
+
                     if (
-                        child.type === 'mdxJsxTextElement' ||
-                        child.type === 'mdxTextExpression'
-                    ) {
-                        oneOrMore = true
-                    } else if (
                         child.type === 'text' &&
-                        collapseWhiteSpace(child.value, {
-                            style: 'html',
-                            trim: true,
-                        }) === ''
+                        /^[\t\r\n ]+$/.test(String(child.value))
                     ) {
                         // Empty.
                     } else {
-                        all = false
-                        break
+                        newChildren.push(child)
                     }
                 }
 
-                if (all && oneOrMore) {
-                    offset = -1
-
-                    const newChildren: MdasticRootContent[] = []
-
-                    while (++offset < children.length) {
-                        const child = children[offset]
-                        if (!child) continue
-
-                        if (child.type === 'mdxJsxTextElement') {
-                            // @ts-expect-error: mutate because it is faster; content model is fine.
-                            child.type = 'mdxJsxFlowElement'
-                        }
-
-                        if (child.type === 'mdxTextExpression') {
-                            // @ts-expect-error: mutate because it is faster; content model is fine.
-                            child.type = 'mdxFlowExpression'
-                        }
-
-                        if (
-                            child.type === 'text' &&
-                            /^[\t\r\n ]+$/.test(String(child.value))
-                        ) {
-                            // Empty.
-                        } else {
-                            newChildren.push(child)
-                        }
-                    }
-
-                    parent.children.splice(index, 1, ...newChildren)
-                    return index
-                }
+                parent.children.splice(index, 1, ...newChildren)
+                return index
             }
-        })
-}
-
-/** Remark plugin form of `markAndUnravel`. */
-export function remarkMarkAndUnravel() {
-    return markAndUnravel
+        }
+    })
 }
 
 /* ── Module resolution ───────────────────────────────────────────────── */
@@ -342,7 +294,5 @@ export async function resolveModules({
     return result
 }
 
-export const mdxParser = createMdxParser()
-
-/** Unified processor, kept for `mdxProcessor.processSync(code)` users. */
-export const mdxProcessor = createMdxProcessor()
+// Pure, so bundles that only import the renderer drop mdastic and acorn.
+export const mdxParser = /* @__PURE__ */ createMdxParser()
