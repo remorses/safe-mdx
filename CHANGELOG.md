@@ -1,5 +1,41 @@
 # safe-mdx
 
+## 2.0.0
+
+1. **Breaking: safe-mdx now parses with [mdastic](https://github.com/remorses/mdastic) only.** remark, unified and micromark are no longer dependencies. `mdxParse` is much faster and returns the same tree as before, including positions and `data.estree`. Syntax errors are `MdxParseError` instances, re-exported from `safe-mdx/parse`, with the same `name`, `message`, `reason`, `line`, `column`, `place`, `ruleId`, `source` and `url` as remark's VFileMessage.
+
+2. **Breaking: remark APIs are removed.** Replace them like this:
+
+   | Removed | Use instead |
+   | --- | --- |
+   | `createMdxProcessor({ remarkPlugins })`, `mdxProcessor` | `createMdxParser({ syntax, transforms })`, `mdxParse` |
+   | `remarkMarkAndUnravel()` | `markAndUnravel(tree)` |
+   | `remarkHtmlToMdx` | `htmlToMdx(tree, options)` from `safe-mdx/markdown` |
+   | `remarkMdxJsxNormalize` | `normalizeMdxJsx(tree)` |
+   | `RemarkHtmlToMdxOptions` | `HtmlToMdxOptions` |
+
+   Transforms are plain `(tree) => void` functions. Sync, tree-only remark plugins still work through `remarkTransform` from `mdastic/remark`:
+
+   ```ts
+   import { visit } from 'mdastic'
+   import { remarkTransform } from 'mdastic/remark'
+   import { createMdxParser } from 'safe-mdx/parse'
+
+   const parser = createMdxParser({
+       transforms: [
+           (tree) => visit(tree, 'text', (node) => { node.value = node.value.trim() }),
+           remarkTransform(myRemarkPlugin),
+       ],
+   })
+   const mdast = parser.parse('# Hello')
+   ```
+
+   `parseMarkdownIncremental({ processor })` takes a `createMdxParser()` parser.
+
+3. **Breaking: public node types come from mdastic.** `Root`, `RootContent` and `MyRootContent` use mdastic types instead of `mdast`, and the `data.hProperties` augmentation is declared on the `mdastic` module. Import node types from `mdastic`.
+
+4. **Dotted JSX tags resolve from a literal key.** `<Tree.Folder>` now uses a `'Tree.Folder'` key in `components` before walking `components.Tree.Folder`. This is required with React Server Components, where a client reference has no static properties. A dotted tag whose parent is missing reports a `missing-component` error instead of throwing.
+
 ## 1.14.0
 
 1. **Opt-in `sanitize` boolean** — strip XSS vectors from native JSX and markdown HTML. It is **off by default**, so existing render output does not change:
