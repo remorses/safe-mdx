@@ -1,6 +1,6 @@
 {
     "name": "safe-mdx",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Render MDX in React without eval, works in Cloudflare Workers and Vercel Edge",
     "type": "module",
     "main": "./dist/safe-mdx.js",
@@ -24,10 +24,6 @@
         "./markdown": {
             "types": "./dist/markdown.d.ts",
             "default": "./dist/markdown.js"
-        },
-        "./incremental-parse": {
-            "types": "./dist/incremental-parse.d.ts",
-            "default": "./dist/incremental-parse.js"
         },
         "./client": {
             "types": "./dist/dynamic-esm-component.d.ts",
@@ -84,10 +80,9 @@
         "@babel/types": "^7.28.2",
         "@standard-schema/spec": "^1.0.0",
         "@types/estree-jsx": "^1.0.5",
-        "collapse-white-space": "^2.1.0",
         "eval-estree-expression": "^3.0.0",
         "linkedom": "^0.18.12",
-        "mdastic": "^0.3.4",
+        "mdastic": "^0.5.0",
         "style-to-object": "^1.0.8"
     },
     "devDependencies": {

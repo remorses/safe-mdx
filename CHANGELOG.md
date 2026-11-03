@@ -1,5 +1,27 @@
 # safe-mdx
 
+## 2.1.0
+
+1. **New `createMdxStreamParser({ syntax, transforms })` in `safe-mdx/parse`** for markdown that grows at the end, like an LLM response. Pass the whole text so far on every call. Closed blocks are not parsed again and keep object identity, so `SafeMdxRenderer` can skip them. Incomplete MDX returns an `MdxParseError` instead of throwing:
+
+   ```ts
+   import { createMdxStreamParser } from 'safe-mdx/parse'
+
+   const parser = createMdxStreamParser()
+   const tree = parser.parse(textSoFar)
+   if (!(tree instanceof Error)) render(tree)
+   ```
+
+2. **Parser code now lives in mdastic 0.5.** safe-mdx uses mdastic's processor, stream parser and `unravel`. `collapse-white-space` is no longer a dependency.
+3. **Removed APIs**, replaced by mdastic or other safe-mdx exports:
+
+   | Removed | Use instead |
+   | --- | --- |
+   | `safe-mdx/incremental-parse`, `parseMarkdownIncremental` | `createMdxStreamParser()` |
+   | `markAndUnravel` | `unravel` from `mdastic/mdx` |
+   | `normalizeMdxJsx` from `safe-mdx/parse` | `normalizeMdxJsx` from `safe-mdx/markdown` |
+   | `mdxParser` | `mdxParse` or `createMdxParser()` |
+
 ## 2.0.0
 
 1. **Breaking: safe-mdx now parses with [mdastic](https://github.com/remorses/mdastic) only.** remark, unified and micromark are no longer dependencies. `mdxParse` is much faster and returns the same tree as before, including positions and `data.estree`. Syntax errors are `MdxParseError` instances, re-exported from `safe-mdx/parse`, with the same `name`, `message`, `reason`, `line`, `column`, `place`, `ruleId`, `source` and `url` as remark's VFileMessage.
