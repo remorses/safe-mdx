@@ -1,10 +1,7 @@
 import { test, expect, describe } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-    parseHtmlToMdxAst,
-    htmlToMdxAst,
-} from './html-to-mdx-ast.ts'
+import { parseHtmlToMdxAst } from './html-to-mdx-ast.ts'
 import { parse, stringify } from 'mdastic'
 import { mdx as mdxSyntax } from 'mdastic/mdx'
 import type { Root, RootContent } from 'mdastic'
@@ -348,7 +345,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
 
     test('normalize plugin without parentType does not apply', () => {
         // Without parentType, normalization should not happen
-        const withoutParent = htmlToMdxAst({ 
+        const withoutParent = parseHtmlToMdxAst({ 
             html: '<span>Text</span>'
         })
         // Without normalization, elements remain as initially created (text elements)
@@ -657,7 +654,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
 
     test('applies normalize plugin with parentType', () => {
         // Test with a block element inside a paragraph (phrasing context)
-        const blockInParagraph = htmlToMdxAst({ 
+        const blockInParagraph = parseHtmlToMdxAst({ 
             html: '<div>Block in paragraph</div>',
             parentType: 'paragraph'
         })
@@ -670,7 +667,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
         })
 
         // Test with inline element in paragraph (should be text element)
-        const inlineInParagraph = htmlToMdxAst({ 
+        const inlineInParagraph = parseHtmlToMdxAst({ 
             html: '<span>Inline in paragraph</span>',
             parentType: 'paragraph'
         })
@@ -681,7 +678,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
         })
 
         // Test with inline element in root (should be flow element)
-        const inlineInRoot = htmlToMdxAst({ 
+        const inlineInRoot = parseHtmlToMdxAst({ 
             html: '<span>Inline in root</span>',
             parentType: 'root'
         })
@@ -692,7 +689,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
         })
 
         // Test with multiple elements
-        const multipleElements = htmlToMdxAst({ 
+        const multipleElements = parseHtmlToMdxAst({ 
             html: '<span>First</span><div>Second</div>',
             parentType: 'paragraph'
         })
@@ -707,7 +704,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
         })
 
         // Test with nested elements - the normalize plugin should handle nested context correctly
-        const nestedElements = htmlToMdxAst({ 
+        const nestedElements = parseHtmlToMdxAst({ 
             html: '<div><span>Nested span</span><p><em>Emphasis</em></p></div>',
             parentType: 'root'
         })
@@ -739,7 +736,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
     test('block-level HTML elements as direct children of root should be flow elements', () => {
         // Test that wrapper outer HTML elements that are direct children of root 
         // should be flow elements, not text elements
-        const htmlWithNestedBlocks = htmlToMdxAst({ 
+        const htmlWithNestedBlocks = parseHtmlToMdxAst({ 
             html: `<div class="wrapper">
                 <h1>Title</h1>
                 <p>Some content</p>
@@ -772,7 +769,7 @@ describe('parseHtmlToMdxAst with markdown processor', () => {
         // Test with various block-level tags
         const blockTags = ['div', 'article', 'section', 'header', 'main', 'footer', 'aside', 'nav']
         blockTags.forEach(tag => {
-            const result = htmlToMdxAst({ 
+            const result = parseHtmlToMdxAst({ 
                 html: `<${tag}>Content</${tag}>`,
                 parentType: 'root'
             })

@@ -100,63 +100,40 @@ Tags like `<Tree.Folder>` resolve against the components map in two ways. A **li
 
 Prefer the literal key with **React Server Components**. A client component imported on the server is a client reference and carries no static properties, so `Tree.Folder` is `undefined` there even when the client module assigns it.
 
-## Incremental parsing for streaming markdown
+## Streaming markdown
 
-Use `safe-mdx/incremental-parse` when markdown is changing rapidly, like during an LLM stream. Stable top-level mdast nodes are reused from a caller-owned cache, while only the live tail is parsed again. Parse errors are returned in `errors` instead of being thrown, so incomplete MDX can keep rendering the stable prefix.
+Use `createMdxStreamParser()` when markdown grows at the end, like an LLM response. Pass the **whole text so far** on every chunk. Closed top-level blocks are not parsed again and keep object identity, so `SafeMdxRenderer` can skip them. Incomplete MDX returns an `MdxParseError` instead of throwing; keep rendering the last good tree.
 
 ```tsx
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import type { Root } from 'mdastic'
 import { SafeMdxRenderer } from 'safe-mdx'
-import {
-    parseMarkdownIncremental,
-    type SegmentCache,
-} from 'safe-mdx/incremental-parse'
+import { createMdxStreamParser } from 'safe-mdx/parse'
 
 export function StreamingMdx({ markdown }: { markdown: string }) {
-    const cache = useMemo<SegmentCache>(() => new Map(), [])
-    const { mdast, errors } = parseMarkdownIncremental({
-        markdown,
-        cache,
-        trailingNodes: 2,
-    })
+    const parser = useMemo(() => createMdxStreamParser(), [])
+    const last = useRef<Root>({ type: 'root', children: [] })
+    const tree = parser.parse(markdown)
+    if (!(tree instanceof Error)) last.current = tree
 
-    return (
-        <div>
-            {errors.length ? <pre>{errors[0]?.message}</pre> : null}
-            {mdast.children.map((block, index) => (
-                <SafeMdxRenderer
-                    key={block.position?.start.offset ?? index}
-                    markdown={markdown}
-                    mdast={block}
-                />
-            ))}
-        </div>
-    )
+    return last.current.children.map((block, index) => (
+        <SafeMdxRenderer key={index} markdown={markdown} mdast={block} />
+    ))
 }
 ```
 
-Customize the tree with plain transforms. Create the parser once and pass it to the incremental parser. Transforms run before standalone JSX is unwrapped from paragraphs.
+Customize the tree with plain transforms. They run before standalone JSX is unwrapped from paragraphs. In the stream parser each call sees only some top-level blocks, so transforms must not depend on the whole document.
 
 ```ts
 import { visit } from 'mdastic'
-import {
-    createMdxParser,
-    parseMarkdownIncremental,
-} from 'safe-mdx/incremental-parse'
+import { createMdxStreamParser } from 'safe-mdx/parse'
 
-const processor = createMdxParser({
+const parser = createMdxStreamParser({
     transforms: [tree => {
         visit(tree, 'text', node => {
             node.value = node.value.toUpperCase()
         })
     }],
-})
-
-const cache = new Map()
-const { mdast, errors } = parseMarkdownIncremental({
-    markdown,
-    cache,
-    processor,
 })
 ```
 

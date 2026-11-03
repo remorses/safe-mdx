@@ -1,11 +1,16 @@
-import { collapseWhiteSpace } from 'collapse-white-space'
-import { parse, visit, MdxParseError, type Root, type RootContent, type Syntax } from 'mdastic'
-import { mdx } from 'mdastic/mdx'
+import {
+    createProcessor,
+    createStreamParser,
+    MdxParseError,
+    type Root,
+    type Syntax,
+    type Transform,
+} from 'mdastic'
+import { mdx, unravel } from 'mdastic/mdx'
 import { gfm } from 'mdastic/gfm'
 import { frontmatter } from 'mdastic/frontmatter'
-import { normalizeMdxJsx } from './html/normalize-mdx-jsx.ts'
 
-export { normalizeMdxJsx, MdxParseError }
+export { MdxParseError }
 
 /* ── Import extraction ──────────────────────────────────────────────── */
 
@@ -63,29 +68,26 @@ export function extractImports(ast: Root): MdxImport[] {
     return imports
 }
 
-export function mdxParse(code: string) {
-    return mdxParser.parse(code)
-}
-
 export type MdxParserOptions = {
     /** Syntax to parse. Defaults to MDX, YAML/TOML frontmatter, and GFM. */
     syntax?: readonly Syntax[]
-    /** Transforms run in order before markAndUnravel. */
-    transforms?: ((tree: Root) => void)[]
+    /** Transforms run in order, then `unravel` unwraps standalone JSX from paragraphs. */
+    transforms?: readonly Transform[]
 }
 
-/** mdastic based parser. Throws `MdxParseError` on MDX syntax errors. */
-export function createMdxParser({
-    syntax = [mdx(), frontmatter(['yaml', 'toml']), gfm()],
-    transforms = [],
-}: MdxParserOptions = {}) {
+// A function, not a constant, so renderer-only bundles drop acorn.
+function defaultSyntax(): Syntax[] {
+    return [mdx(), frontmatter(['yaml', 'toml']), gfm()]
+}
+
+/** mdastic based parser. `parse` throws `MdxParseError` on MDX syntax errors. */
+export function createMdxParser({ syntax = defaultSyntax(), transforms = [] }: MdxParserOptions = {}) {
+    const processor = createProcessor({ syntax, transforms: [...transforms, unravel] })
     return {
         parse(code: string): Root {
-            const parsed = parse(code, { syntax })
-            if (parsed instanceof MdxParseError) throw parsed
-            for (const transform of transforms) transform(parsed)
-            markAndUnravel(parsed)
-            return parsed
+            const tree = processor.parse(code)
+            if (tree instanceof MdxParseError) throw tree
+            return tree
         },
     }
 }
@@ -93,84 +95,13 @@ export function createMdxParser({
 export type MdxParser = ReturnType<typeof createMdxParser>
 
 /**
- * https://github.com/mdx-js/mdx/blob/b3351fadcb6f78833a72757b7135dcfb8ab646fe/packages/mdx/lib/plugin/remark-mark-and-unravel.js
- * A tiny plugin that unravels `<p><h1>x</h1></p>` but also
- * `<p><Component /></p>` (so it has no knowledge of "HTML").
- *
- * It also marks JSX as being explicitly JSX, so when a user passes a `h1`
- * component, it is used for `# heading` but not for `<h1>heading</h1>`.
- *
+ * Parser for MDX that grows at the end, like an LLM response. Pass the whole text so far on every
+ * call. Closed top-level blocks are not parsed again and keep object identity, so renderers can
+ * memoize them. Returns the `MdxParseError` for incomplete MDX instead of throwing; keep the last tree.
+ * Transforms must be block-local: each call gets a root with only some top-level blocks.
  */
-export function markAndUnravel(tree: Root): void {
-    visit(tree, function (node, index, parent) {
-        let offset = -1
-        let all = true
-        let oneOrMore = false
-
-        if (
-            parent &&
-            typeof index === 'number' &&
-            node.type === 'paragraph'
-        ) {
-            const children = node.children
-
-            while (++offset < children.length) {
-                const child = children[offset]
-                if (!child) continue
-
-                if (
-                    child.type === 'mdxJsxTextElement' ||
-                    child.type === 'mdxTextExpression'
-                ) {
-                    oneOrMore = true
-                } else if (
-                    child.type === 'text' &&
-                    collapseWhiteSpace(child.value, {
-                        style: 'html',
-                        trim: true,
-                    }) === ''
-                ) {
-                    // Empty.
-                } else {
-                    all = false
-                    break
-                }
-            }
-
-            if (all && oneOrMore) {
-                offset = -1
-
-                const newChildren: RootContent[] = []
-
-                while (++offset < children.length) {
-                    const child = children[offset]
-                    if (!child) continue
-
-                    if (child.type === 'mdxJsxTextElement') {
-                        // @ts-expect-error: mutate because it is faster; content model is fine.
-                        child.type = 'mdxJsxFlowElement'
-                    }
-
-                    if (child.type === 'mdxTextExpression') {
-                        // @ts-expect-error: mutate because it is faster; content model is fine.
-                        child.type = 'mdxFlowExpression'
-                    }
-
-                    if (
-                        child.type === 'text' &&
-                        /^[\t\r\n ]+$/.test(String(child.value))
-                    ) {
-                        // Empty.
-                    } else {
-                        newChildren.push(child)
-                    }
-                }
-
-                parent.children.splice(index, 1, ...newChildren)
-                return index
-            }
-        }
-    })
+export function createMdxStreamParser({ syntax = defaultSyntax(), transforms = [] }: MdxParserOptions = {}) {
+    return createStreamParser({ syntax, transforms: [...transforms, unravel] })
 }
 
 /* ── Module resolution ───────────────────────────────────────────────── */
@@ -295,4 +226,9 @@ export async function resolveModules({
 }
 
 // Pure, so bundles that only import the renderer drop mdastic and acorn.
-export const mdxParser = /* @__PURE__ */ createMdxParser()
+const mdxParser = /* @__PURE__ */ createMdxParser()
+
+/** Parse MDX with the default syntax. Throws `MdxParseError` on MDX syntax errors. */
+export function mdxParse(code: string): Root {
+    return mdxParser.parse(code)
+}

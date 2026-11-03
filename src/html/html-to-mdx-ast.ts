@@ -11,8 +11,6 @@ import { convertAttributeNameToJSX } from './convert-attributes.ts'
 import { parseHTML } from './domparser.ts'
 import { normalizeMdxJsx } from './normalize-mdx-jsx.ts'
 
-export { normalizeMdxJsx }
-
 // Type for converting tag names
 export type ConvertTagName = (args: { tagName: string }) => string
 
@@ -295,7 +293,7 @@ function htmlNodeToMdxAst(
 }
 
 // Main function to parse HTML and return MDX AST - always returns an array
-export function htmlToMdxAst(options: ParseHtmlToMdxAstOptions): RootContent[] {
+export function parseHtmlToMdxAst(options: ParseHtmlToMdxAstOptions): RootContent[] {
     // Parse HTML with linkedom
     const { document } = parseHTML(options.html.trim())
 
@@ -367,13 +365,6 @@ export function htmlToMdxAst(options: ParseHtmlToMdxAstOptions): RootContent[] {
 }
 
 // Export a wrapper that always returns an array for consistency
-// Note: htmlToMdxAst now already returns an array, so this is just an alias
-export function parseHtmlToMdxAst(
-    options: ParseHtmlToMdxAstOptions,
-): RootContent[] {
-    return htmlToMdxAst(options)
-}
-
 export interface HtmlToMdxOptions {
     convertTagName?: ConvertTagName
     textToMdast?: TextToMdast
@@ -398,7 +389,7 @@ export function htmlToMdx(tree: Root, options: HtmlToMdxOptions = {}): void {
     visit(tree, 'html', (node, index, parent) => {
         if (!parent || typeof index !== 'number') return
 
-        const mdxNodes = htmlToMdxAst({
+        const mdxNodes = parseHtmlToMdxAst({
             html: node.value,
             parentType: parent.type,
             onError: options.onError,

@@ -4,7 +4,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
-import { mdxParse } from './parse.ts'
+import { createMdxStreamParser, MdxParseError, mdxParse } from './parse.ts'
 import { MdastToJsx, mdastBfs, type ComponentPropsSchema, type EvaluateOptions } from './safe-mdx.tsx'
 import { completeJsxTags } from './streaming.tsx'
 
@@ -5281,4 +5281,45 @@ test('dotted tag in an expression prop resolves a literal "Parent.Child" key', (
     })
     expect(renderToStaticMarkup(visitor.run())).toMatchInlineSnapshot(`"<h1><b>hi</b></h1>"`)
     expect(visitor.errors).toMatchInlineSnapshot(`[]`)
+})
+
+test('createMdxStreamParser matches mdxParse on every streamed prefix and reuses closed blocks', () => {
+    const source = dedent`
+        # Title
+
+        <Card title="a">
+          Some **text**
+        </Card>
+
+        <Badge /> {1 + 1}
+
+        - one
+        - two
+    `
+    const stream = createMdxStreamParser()
+    for (let length = 1; length <= source.length; length++) {
+        const prefix = source.slice(0, length)
+        const streamed = stream.parse(prefix)
+        let expected: unknown
+        try {
+            expected = mdxParse(prefix)
+        } catch (error) {
+            expected = error
+        }
+        if (streamed instanceof MdxParseError) expect(String(streamed)).toBe(String(expected))
+        else expect(JSON.stringify(streamed)).toBe(JSON.stringify(expected))
+    }
+    const first = stream.parse(source)
+    const second = stream.parse(source + '\n- three')
+    if (first instanceof Error || second instanceof Error) throw new Error('expected trees')
+    expect(second.children[0]).toBe(first.children[0])
+    expect(first.children.map((node) => node.type)).toMatchInlineSnapshot(`
+      [
+        "heading",
+        "mdxJsxFlowElement",
+        "mdxJsxFlowElement",
+        "mdxFlowExpression",
+        "list",
+      ]
+    `)
 })

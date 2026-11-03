@@ -20,9 +20,6 @@ importers:
       '@types/estree-jsx':
         specifier: ^1.0.5
         version: 1.0.5
-      collapse-white-space:
-        specifier: ^2.1.0
-        version: 2.1.0
       eval-estree-expression:
         specifier: ^3.0.0
         version: 3.0.1
@@ -30,8 +27,8 @@ importers:
         specifier: ^0.18.12
         version: 0.18.12
       mdastic:
-        specifier: ^0.3.4
-        version: 0.3.4
+        specifier: ^0.5.0
+        version: 0.5.0
       style-to-object:
         specifier: ^1.0.8
         version: 1.0.14
@@ -869,9 +866,6 @@ packages:
     resolution: {integrity: sha512-PAJdDJusoxnwm1VwW07VWwUN1sl7smmC3OKggvndJFadxxDRyFJBX/ggnu/KE4kQAB7a3Dp8f/YXC1FlUprWmA==}
     engines: {node: '>= 16'}
 
-  collapse-white-space@2.1.0:
-    resolution: {integrity: sha512-loKTxY1zCOuG4j9f6EPnuyyYkf58RnhhWTvRoZEokgB+WbdXehfjFviyOVYkqzEWz1Q5kRiZdBYS5SwxbQYwzw==}
-
   concat-map@0.0.1:
     resolution: {integrity: sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==}
 
@@ -1291,8 +1285,8 @@ packages:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
     engines: {node: '>=10'}
 
-  mdastic@0.3.4:
-    resolution: {integrity: sha512-Ksgf4um8VdCeuqKhaQcGKacX51C87DeFfy5DvYak+H2OF4ZZy1EWDK6lpSEDou4fQKS3eJKqVhWxEdUxLUV+2g==}
+  mdastic@0.5.0:
+    resolution: {integrity: sha512-n+IvqmKs+3umBtGbq1AhQtUlA9bYCtRBUPOv5ixWF01qG26ZY0cWO7nwBx37MU2Skwg7V1cCnpJfrn9N+/QACg==}
 
   merge2@1.4.1:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
@@ -2448,8 +2442,6 @@ snapshots:
 
   check-error@2.1.3: {}
 
-  collapse-white-space@2.1.0: {}
-
   concat-map@0.0.1: {}
 
   convert-source-map@2.0.0: {}
@@ -2836,7 +2828,7 @@ snapshots:
     dependencies:
       semver: 7.7.4
 
-  mdastic@0.3.4:
+  mdastic@0.5.0:
     dependencies:
       '@types/estree': 1.0.9
       acorn: 8.16.0
