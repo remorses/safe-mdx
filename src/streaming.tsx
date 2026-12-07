@@ -5,7 +5,17 @@ function matchJsxTag(code: string) {
         return null
     }
 
-    const tagRegex = /<\/?([a-zA-Z][a-zA-Z0-9]*)\s*([^>]*?)(\/)?>/
+    // a tag cannot complete past the last `>`; trimming there keeps the regex
+    // below from rescanning to the end of the input at every unterminated `<`
+    const lastClose = code.lastIndexOf('>')
+    if (lastClose === -1) {
+        return null
+    }
+    code = code.slice(0, lastClose + 1)
+
+    // attributes already absorb leading whitespace (trimmed below), so no
+    // separate `\s*`, which overlapped with `[^>]*?` and backtracked quadratically
+    const tagRegex = /<\/?([a-zA-Z][a-zA-Z0-9]*)([^>]*?)(\/)?>/
     const match = code.match(tagRegex)
 
     if (!match || typeof match.index === 'undefined') {
